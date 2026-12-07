@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"go.viam.com/rdk/components/board"
 	"go.viam.com/rdk/components/generic"
 	toggleswitch "go.viam.com/rdk/components/switch"
 	"go.viam.com/rdk/logging"
@@ -31,6 +32,14 @@ func TestValidate(t *testing.T) {
 		{"duplicate name", []Position{valid, valid}, true},
 		{"missing resource", []Position{{Name: "open", API: "DoCommand"}}, true},
 		{"unsupported api", []Position{{Name: "open", Resource: "gripper", API: "Move"}}, true},
+		{"gpio", []Position{
+			{Name: "on", Resource: "gripper", API: "SetGPIO", Inputs: map[string]any{"pin": "15", "high": true}},
+			{Name: "off", Resource: "valve", API: "SetGPIO", Inputs: map[string]any{"pin": "15", "high": false}},
+		}, false},
+		{"gpio missing pin", []Position{{Name: "on", Resource: "gripper", API: "SetGPIO", Inputs: map[string]any{"high": true}}}, true},
+		{"gpio missing high", []Position{{Name: "on", Resource: "gripper", API: "SetGPIO", Inputs: map[string]any{"pin": "15"}}}, true},
+		{"gpio high not bool", []Position{{Name: "on", Resource: "gripper", API: "SetGPIO", Inputs: map[string]any{"pin": "15", "high": "yes"}}}, true},
+		{"gpio unknown input", []Position{{Name: "on", Resource: "gripper", API: "SetGPIO", Inputs: map[string]any{"pin": "15", "high": true, "active_low": true}}}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			deps, _, err := (&Config{Positions: tc.positions}).Validate("components.0")
@@ -130,6 +139,46 @@ func TestSetPositionByLabel(t *testing.T) {
 		_, err = sw.DoCommand(ctx, cmd)
 		test.That(t, err, test.ShouldNotBeNil)
 	}
+}
+
+func TestSetGPIO(t *testing.T) {
+	ctx := context.Background()
+	var sets []bool
+	pin := &inject.GPIOPin{SetFunc: func(_ context.Context, high bool, _ map[string]any) error {
+		sets = append(sets, high)
+		return nil
+	}}
+	b := inject.NewBoard("pi-board")
+	b.GPIOPinByNameFunc = func(name string) (board.GPIOPin, error) {
+		if name != "15" {
+			return nil, errors.New("no such pin")
+		}
+		return pin, nil
+	}
+	deps := resource.Dependencies{board.Named("pi-board"): b}
+	gpioPosition := func(name, pin string, high bool) Position {
+		return Position{Name: name, Resource: "pi-board", API: "SetGPIO", Inputs: map[string]any{"pin": pin, "high": high}}
+	}
+
+	sw, err := NewProxySwitch(deps, toggleswitch.Named("sw"), &Config{Positions: []Position{
+		gpioPosition("off", "15", false),
+		gpioPosition("on", "15", true),
+	}}, logging.NewTestLogger(t))
+	test.That(t, err, test.ShouldBeNil)
+	test.That(t, sw.SetPosition(ctx, 2, nil), test.ShouldBeNil)
+	test.That(t, sw.SetPosition(ctx, 1, nil), test.ShouldBeNil)
+	test.That(t, sets, test.ShouldResemble, []bool{true, false})
+
+	_, err = NewProxySwitch(deps, toggleswitch.Named("sw"), &Config{Positions: []Position{
+		gpioPosition("on", "99", true),
+	}}, logging.NewTestLogger(t))
+	test.That(t, err, test.ShouldNotBeNil)
+
+	notBoard := resource.Dependencies{generic.Named("pi-board"): inject.NewGenericComponent("pi-board")}
+	_, err = NewProxySwitch(notBoard, toggleswitch.Named("sw"), &Config{Positions: []Position{
+		gpioPosition("on", "15", true),
+	}}, logging.NewTestLogger(t))
+	test.That(t, err, test.ShouldNotBeNil)
 }
 
 func TestMissingDependency(t *testing.T) {
