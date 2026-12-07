@@ -45,6 +45,18 @@ Each position:
 | `DoCommand` | any resource       | The command map, sent as is.                                |
 | `SetGPIO`   | a board            | `{ "pin": <string>, "high": <bool> }`, both required. Sets the board pin high or low. |
 
+#### Environment variables in `inputs`
+
+Any `${NAME}` inside a string in `inputs`, at any depth, is replaced by the environment variable
+`NAME` of the module process. The bare `$NAME` form is left as is. A referenced variable that is
+unset or empty fails validation. viam-server sets `VIAM_MACHINE_FQDN` and `VIAM_MACHINE_ID` for
+every module, so one config shared across machines can still send each machine's own identity:
+
+```json
+{ "name": "on", "resource": "vacuum", "api": "DoCommand",
+  "inputs": { "command": "acquire", "client_id": "${VIAM_MACHINE_FQDN}" } }
+```
+
 #### Example Configuration
 
 ```json

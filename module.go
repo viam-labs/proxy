@@ -141,7 +141,11 @@ func (cfg *Config) Validate(path string) ([]string, []string, error) {
 		case !supported:
 			return nil, nil, fmt.Errorf("%s: unsupported api %q", field, p.API)
 		}
-		if err := a.validate(p.Inputs); err != nil {
+		inputs, err := expandInputs(p.Inputs)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%s.inputs: %w", field, err)
+		}
+		if err := a.validate(inputs); err != nil {
 			return nil, nil, fmt.Errorf("%s.inputs: %w", field, err)
 		}
 		names[p.Name] = true
@@ -191,7 +195,11 @@ func NewProxySwitch(
 		if err != nil {
 			return nil, fmt.Errorf("position %q: %w", p.Name, err)
 		}
-		act, err := apis[p.API].bind(res, p.Inputs)
+		inputs, err := expandInputs(p.Inputs)
+		if err != nil {
+			return nil, fmt.Errorf("position %q: %w", p.Name, err)
+		}
+		act, err := apis[p.API].bind(res, inputs)
 		if err != nil {
 			return nil, fmt.Errorf("position %q: %w", p.Name, err)
 		}
