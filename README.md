@@ -35,8 +35,15 @@ Each position:
 | ---------- | ------ | --------- | -------------------------------------------------------------- |
 | `name`     | string | Required  | Unique label. `unknown` is reserved.                           |
 | `resource` | string | Required  | Name of the resource to call. It becomes a dependency.         |
-| `api`      | string | Required  | Call to make. Supported: `DoCommand`.                          |
-| `inputs`   | object | Optional  | Arguments for the call. For `DoCommand`, the command map.      |
+| `api`      | string | Required  | Call to make. Supported: `DoCommand`, `SetGPIO`.               |
+| `inputs`   | object | Optional  | Arguments for the call, per `api` below.                       |
+
+`inputs` per `api`:
+
+| `api`       | `resource` must be | `inputs`                                                    |
+| ----------- | ------------------ | ----------------------------------------------------------- |
+| `DoCommand` | any resource       | The command map, sent as is.                                |
+| `SetGPIO`   | a board            | `{ "pin": <string>, "high": <bool> }`, both required. Sets the board pin high or low. |
 
 #### Example Configuration
 
@@ -50,6 +57,17 @@ Each position:
 ```
 
 This yields positions `0: unknown`, `1: open`, `2: close`.
+
+A switch over a board pin:
+
+```json
+{
+  "positions": [
+    { "name": "off", "resource": "pi-board", "api": "SetGPIO", "inputs": { "pin": "15", "high": false } },
+    { "name": "on",  "resource": "pi-board", "api": "SetGPIO", "inputs": { "pin": "15", "high": true } }
+  ]
+}
+```
 
 ### DoCommand
 
