@@ -1,0 +1,13 @@
+{
+  "module_name": "proxy",
+  "visibility": "public",
+  "namespace": "viam",
+  "language": "go",
+  "resource_type": "component",
+  "resource_subtype": "switch",
+  "model_name": "proxy_switch",
+  "initialize_git": false,
+  "generator_version": "0.1.0",
+  "generated_on": "2026-12-07T16:25:04.425035Z",
+  "module_readme_link": "README.md"
+}
