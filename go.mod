@@ -4,7 +4,7 @@ go 1.26.10
 
 require (
 	go.viam.com/rdk v1.18.0
-	go.viam.com/test v1.2.4
+	go.viam.com/test v1.2.5
 )
 
 require (
